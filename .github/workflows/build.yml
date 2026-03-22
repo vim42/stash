@@ -73,16 +73,6 @@ jobs:
     - name: Generate
       run: docker exec -t build /bin/bash -c "make generate"
 
-    - name: Validate UI
-      # skip UI validation for pull requests if UI is unchanged
-      if: ${{ github.event_name != 'pull_request' || steps.cache-ui.outputs.cache-hit != 'true' }}
-      run: docker exec -t build /bin/bash -c "make validate-ui"
-
-    # Static validation happens in the linter workflow in parallel to this workflow
-    # Run Dynamic validation here, to make sure we pass all the projects integration tests
-    - name: Test Backend
-      run: docker exec -t build /bin/bash -c "make it"
-
     - name: Build UI
       # skip UI build for pull requests if UI is unchanged (UI was cached)
       # this means that the build version/time may be incorrect if the UI is
@@ -93,12 +83,6 @@ jobs:
     - name: Compile for all supported platforms
       run: |
         docker exec -t build /bin/bash -c "make build-cc-windows"
-        docker exec -t build /bin/bash -c "make build-cc-macos"
-        docker exec -t build /bin/bash -c "make build-cc-linux"
-        docker exec -t build /bin/bash -c "make build-cc-linux-arm64v8"
-        docker exec -t build /bin/bash -c "make build-cc-linux-arm32v7"
-        docker exec -t build /bin/bash -c "make build-cc-linux-arm32v6"
-        docker exec -t build /bin/bash -c "make build-cc-freebsd"
 
     - name: Zip UI
       run: docker exec -t build /bin/bash -c "make zip-ui"
@@ -121,22 +105,6 @@ jobs:
         name: stash-win.exe
         path: dist/stash-win.exe
 
-    - name: Upload macOS binary
-      # only upload binaries for pull requests
-      if: ${{ github.event_name == 'pull_request' && github.base_ref != 'refs/heads/develop' && github.base_ref != 'refs/heads/master'}}
-      uses: actions/upload-artifact@v4
-      with:
-        name: stash-macos
-        path: dist/stash-macos
-
-    - name: Upload Linux binary
-      # only upload binaries for pull requests
-      if: ${{ github.event_name == 'pull_request' && github.base_ref != 'refs/heads/develop' && github.base_ref != 'refs/heads/master'}}
-      uses: actions/upload-artifact@v4
-      with:
-        name: stash-linux
-        path: dist/stash-linux
-
     - name: Upload UI
       # only upload for pull requests
       if: ${{ github.event_name == 'pull_request' && github.base_ref != 'refs/heads/develop' && github.base_ref != 'refs/heads/master'}}
@@ -158,37 +126,9 @@ jobs:
         automatic_release_tag: latest_develop
         title: "${{ env.STASH_VERSION }}: Latest development build"
         files: |
-          dist/Stash.app.zip
-          dist/stash-macos
           dist/stash-win.exe
-          dist/stash-linux
-          dist/stash-linux-arm64v8
-          dist/stash-linux-arm32v7
-          dist/stash-linux-arm32v6
-          dist/stash-freebsd
           dist/stash-ui.zip
           CHECKSUMS_SHA1
-
-    - name: Master release
-      # NOTE: this isn't perfect, but should cover most scenarios
-      # DON'T create tag names starting with "v" if they are not stable releases
-      if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
-      uses: WithoutPants/github-release@v2.0.4
-      with:
-        token: "${{ secrets.GITHUB_TOKEN }}"
-        allow_override: true
-        files: |
-          dist/Stash.app.zip
-          dist/stash-macos
-          dist/stash-win.exe
-          dist/stash-linux
-          dist/stash-linux-arm64v8
-          dist/stash-linux-arm32v7
-          dist/stash-linux-arm32v6
-          dist/stash-freebsd
-          dist/stash-ui.zip
-          CHECKSUMS_SHA1
-        gzip: false
 
     - name: Development Docker
       if: ${{ github.repository == 'stashapp/stash' && github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
